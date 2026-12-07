@@ -1,5 +1,11 @@
 command_timeout = 1000
 
+[hostname]
+ssh_only = false
+format = "@[$hostname]($style) "
+style = "bold green"
+trim_at = "."
+
 [gcloud]
 disabled = true
 
