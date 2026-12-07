@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 
 # Safe environment variables and PATH entries
+
 # GPG signing
 if [[ -t 0 ]]; then
   GPG_TTY="$(tty)"
