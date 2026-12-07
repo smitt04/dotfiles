@@ -1,39 +1,43 @@
-modelRoles: 
+modelRoles:
   slow: amazon-bedrock/us.anthropic.claude-opus-4-8
-  plan: amazon-bedrock/us.anthropic.claude-opus-4-8:high
+  plan: amazon-bedrock/us.anthropic.claude-opus-5-5:high
   designer: amazon-bedrock/us.anthropic.claude-opus-4-8:medium
-  default: amazon-bedrock/us.anthropic.claude-sonnet-5
-enabledModels: 
-  - openai-codex/gpt-5.5
-  - openai-codex/gpt-5.6-sol
-  - amazon-bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
-  - amazon-bedrock/us.anthropic.claude-sonnet-4-6
-  - amazon-bedrock/us.anthropic.claude-opus-4-7
-  - amazon-bedrock/us.anthropic.claude-opus-4-8
-  - amazon-bedrock/us.anthropic.claude-fable-5
-  - amazon-bedrock/us.anthropic.claude-sonnet-5
-theme: 
+  default: amazon-bedrock/us.amazon.ergo-1.0:high
+theme:
   dark: titanium
-statusLine: 
+statusLine:
   preset: compact
-memory: 
-  backend: hindsight
-hindsight: 
+memory:
+  backend: mnemopi
+hindsight:
   bankId: main
-commands: 
+commands:
   enableClaudeUser: false
   enableClaudeProject: false
   enableOpencodeUser: false
   enableOpencodeProject: false
-edit: 
+edit:
   mode: hashline
-display: 
+display:
   showTokenUsage: false
 symbolPreset: nerd
-setupVersion: 1
+setupVersion: 3
 hideThinkingBlock: true
-dev: 
+dev:
   autoqaConsent: granted
-providers: 
+providers:
   streamIdleTimeoutSeconds: 300
   streamFirstEventTimeoutSeconds: 180
+composer:
+  shape: claude
+  tokenRate: false
+spelling:
+  autocomplete: "off"
+  typoDetection: false
+speech:
+  enabled: false
+colorBlindMode: false
+autolearn:
+  enabled: true
+update:
+  auto: true

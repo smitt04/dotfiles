@@ -138,9 +138,10 @@ return {
           require("snacks").picker.smart({
             multi = { "recent", "buffers", "files" },
             matcher = {
-              cwd_bonus = false, -- do not favor items in the current directory
+              cwd_bonus = true, -- do not favor items in the current directory
               fuzzy = true,
               smartcase = true,
+              filename_bonus = false,
             },
             hidden = true,
             no_ignore = true,

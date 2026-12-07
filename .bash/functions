@@ -28,7 +28,6 @@ kctx() {
   kubectl config use-context "$selected"
 }
 
-
 kube-tf-dev() {
   kubectl config use-context do-sfo3-tf-k8s-dev
   kubectl config set-context --current --namespace techfolk
@@ -55,14 +54,14 @@ kube-edge() {
 
 kcm() {
   if [[ "$1" == "prod" || "$1" == "testing" || "$1" == "dev" || "$1" == "stage" || "$1" == "china" ]]; then
-    role=""
-    if [[ "$1" == "china" ]]; then
-      role="norole"
-    fi
     echo "Logging into $1 CMVPN EKS Cluster"
-    pushd "$HOME/projects/stl/cmvpn-terafform/live/$1/eks/" || return
+    pushd "$HOME/projects/stl/cmvpn-terraform/live/$1/" || return
     # shellcheck source=/dev/null
-    source ./auth.sh "$role"
+    if [ -f ./core/multi-cluster-auth ]; then
+      source ./core/multi-cluster-auth.sh "$2"
+    else
+      source ./eks/auth.sh
+    fi
     if [[ -n "$CLUSTER_ARN" ]]; then
       # Merge the per-cluster kubeconfig auth.sh created into ~/.kube/config
       # and rename the long ARN context to a short name.
@@ -170,7 +169,7 @@ Instructions:
 
     [optional footer(s)]"
 
-  omp --model us.anthropic.claude-haiku-4-5-20251001-v1:0 -p "$PROMPT" >"$TMP_FILE"
+  omp --model us.anthropic.claude-haiku-5-5 --no-skills -p "$PROMPT" >"$TMP_FILE"
 
   EDITOR_CMD="${GIT_EDITOR:-${EDITOR:-nvim}}"
   GIT_EDITOR="$EDITOR_CMD" git commit --edit -F "$TMP_FILE"

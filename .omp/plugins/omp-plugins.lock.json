@@ -8,7 +8,7 @@
     "superpowers": {
       "version": "6.0.3",
       "enabledFeatures": null,
-      "enabled": true
+      "enabled": false
     }
   },
   "settings": {}

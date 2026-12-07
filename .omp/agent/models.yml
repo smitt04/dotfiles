@@ -1,0 +1,7 @@
+providers:
+  amazon-bedrock:
+    modelOverrides:
+      us.moonshotai.kimi-k3:
+        maxTokens: 128000
+      global.moonshotai.kimi-k3:
+        maxTokens: 128000

@@ -5,8 +5,9 @@ set -o vi
 
 HISTCONTROL=ignoreboth:erasedups
 shopt -s histappend
-HISTFILESIZE=1000000
-HISTSIZE=1000000
+HISTFILESIZE=-1
+HISTSIZE=-1
+HISTFILE=~/.bash_eternal_history
 HISTIGNORE='ls:bg:fg:history'
 HISTTIMEFORMAT='%F %T '
 PROMPT_COMMAND='history -a'

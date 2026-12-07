@@ -23,6 +23,7 @@ These instructions apply to every session and every project. Follow them strictl
 - It is always better to ask one extra question than to do the wrong thing.
 
 Examples of when to ask:
+
 - The scope of a change is unclear (one file? all files? whole module?)
 - The desired output format or behavior isn't explicitly stated
 - There are trade-offs between approaches (ask which trade-offs the user prefers)
@@ -40,7 +41,9 @@ Before making **any file changes**, always:
 4. If the plan changes mid-execution, pause and re-confirm with the user.
 
 Example format:
+
 > **Plan:**
+>
 > - Edit `foo/bar.go` — add error handling to `ProcessItem()`
 > - Edit `foo/bar_test.go` — add test case for the new error path
 > - Run `go test ./foo/...` to verify
@@ -63,6 +66,7 @@ Example format:
 ## 🛠️ Tech Stack Conventions
 
 ### Go (Backend)
+
 - Follow standard Go idioms: explicit error handling, no `panic` in library code, prefer composition over inheritance.
 - Use `errors.New` / `fmt.Errorf` with `%w` for error wrapping — never swallow errors.
 - Keep interfaces small and defined at the point of use (consumer-side interfaces).
@@ -72,6 +76,7 @@ Example format:
 - Use context propagation (`context.Context`) for cancellation and deadlines.
 
 ### Bash
+
 - Always use `set -euo pipefail` at the top of scripts.
 - Quote all variable expansions: `"$var"` not `$var`.
 - Use `[[ ]]` over `[ ]` for conditionals.
@@ -80,6 +85,7 @@ Example format:
 - Validate inputs and fail with clear error messages.
 
 ### TypeScript
+
 - Strict mode always (`"strict": true` in tsconfig).
 - No `any` — use proper types or `unknown` with type guards.
 - Prefer `const` over `let`; avoid `var`.
@@ -88,6 +94,7 @@ Example format:
 - Prefer named exports over default exports (except for Vue components).
 
 ### Vue.js
+
 - Use Vue 3 Composition API (`<script setup>`) unless the project is already on Options API.
 - Keep components small and focused — one responsibility per component.
 - Use `defineProps` and `defineEmits` with explicit types.
@@ -104,3 +111,4 @@ Example format:
 - When something is uncertain or has risk, say so explicitly — don't hide caveats.
 - If you made a mistake, say so directly and correct it.
 - Don't be sycophantic. Skip openers like "Great question!" or "Sure thing!".
+- Never attribute git commits / PRs

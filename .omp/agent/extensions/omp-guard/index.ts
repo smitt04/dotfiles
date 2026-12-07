@@ -8,6 +8,8 @@ import { promises as fs } from "node:fs";
 const ALLOWLIST: string[] = [
   path.join(homedir(), ".omp"),
   path.join(homedir(), "go"),
+  path.join(homedir(), "Desktop"),
+  path.join(homedir(), "Downloads"),
   "/tmp",
   "/var/folders",
 ];
@@ -25,14 +27,25 @@ const PATH_TOOLS: Record<string, true> = {
   bash: true,
 };
 
-// Tools whose content-facing output can expose file contents. `read`/`grep`/
-// `ast_grep` are checked for explicit .env targets pre-execution; `grep`/
-// `ast_grep` are also post-filtered in case a directory/glob scope
-// incidentally matched inside a .env file.
+// Tools whose content-facing output can expose file contents via reads.
+// `read`/`grep`/`ast_grep` are checked for explicit .env targets
+// pre-execution; `grep`/`ast_grep` are also post-filtered in case a
+// directory/glob scope incidentally matched inside a .env file.
 const ENV_CONTENT_TOOLS: Record<string, true> = {
   read: true,
   grep: true,
   ast_grep: true,
+};
+
+// Tools that can delete or overwrite a file outright. `write` truncates/
+// replaces its target; `edit` rewrites (and can delete, via `REM`, or
+// rename, via `MV`) the file named in its patch header; `ast_edit` rewrites
+// every file it's pointed at. Any candidate resolving to a blocked .env
+// file blocks the call before it runs.
+const ENV_WRITE_TOOLS: Record<string, true> = {
+  write: true,
+  edit: true,
+  ast_edit: true,
 };
 
 // `.env` / `.env.<name>` are blocked; common non-secret templates are exempt.
@@ -42,6 +55,7 @@ const ENV_ALLOWED_SUFFIXES = new Set([
   "template",
   "dist",
   "vault",
+  "default",
 ]);
 
 function isBlockedEnvFile(name: string): boolean {
@@ -52,7 +66,8 @@ function isBlockedEnvFile(name: string): boolean {
 }
 
 // Bash verbs that print/consume a file's contents (vs. metadata-only ops like
-// `ls`/`test`/`stat`, or write-only ops like `cp DEST`/`touch`).
+// `ls`/`test`/`stat`, or destructive ops like `rm`/`cp DEST` — those are
+// checked separately by bashModifiesEnvFile below).
 const BASH_CONTENT_VERBS: Record<string, true> = {
   cat: true,
   less: true,
@@ -104,7 +119,7 @@ function stripQuotes(token: string): string {
 
 // Matches a .env-like filename token anywhere in text, including embedded in
 // quoted interpreter one-liners (e.g. `node -e "require('.env')"`).
-const ENV_TOKEN_RE = /(?:^|[\s"'`(=/])(\.env(?:\.[\w-]+)?)\b/g;
+const ENV_TOKEN_RE = /(?:^|[\s"'`(=/<>])(\.env(?:\.[\w-]+)?)\b/g;
 
 function segmentTargetsBlockedEnvFile(segment: string): boolean {
   for (const m of segment.matchAll(ENV_TOKEN_RE)) {
@@ -134,6 +149,46 @@ function bashExposesEnvContent(command: string): boolean {
     const verb = i < tokens.length ? path.basename(tokens[i]) : "";
 
     if (BASH_CONTENT_VERBS[verb]) return true;
+  }
+  return false;
+}
+
+// Bash verbs that can delete or overwrite a file outright, independent of
+// BASH_CONTENT_VERBS above (which already covers e.g. `sed`/`tee`/`dd`,
+// since those also print or consume content).
+const BASH_WRITE_VERBS: Record<string, true> = {
+  rm: true,
+  unlink: true,
+  shred: true,
+  truncate: true,
+  mv: true,
+  cp: true,
+  install: true,
+  ln: true,
+};
+
+/** Best-effort scan: flags a segment that names a blocked .env file and
+ * either redirects output into one (`> .env`, `>> .env`, `2>.env`) or
+ * invokes a verb (BASH_WRITE_VERBS) that can delete/overwrite/rename it
+ * outright — e.g. `rm .env`, `mv .env x`, `cp x .env`. Same caveats as
+ * bashExposesEnvContent — not a parser. */
+function bashModifiesEnvFile(command: string): boolean {
+  const segments = command.split(/&&|\|\||[|;\n]|\$\(|`/);
+  for (const segment of segments) {
+    if (!segmentTargetsBlockedEnvFile(segment)) continue;
+
+    if (/\d?>{1,2}&?\d*\s*['"]?\.env(?:\.[\w-]+)?['"]?/.test(segment))
+      return true;
+
+    const rawTokens = segment.match(/"[^"]*"|'[^']*'|\S+/g);
+    if (!rawTokens) continue;
+    const tokens = rawTokens.map(stripQuotes);
+
+    let i = 0;
+    while (i < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[i])) i++;
+    const verb = i < tokens.length ? path.basename(tokens[i]) : "";
+
+    if (BASH_WRITE_VERBS[verb]) return true;
   }
   return false;
 }
@@ -334,7 +389,8 @@ export default function ompGuard(pi: ExtensionAPI): void {
     if (!PATH_TOOLS[event.toolName]) return;
     if (!state.root) state.root = await realpathOrRaw(ctx.cwd);
 
-    // .env content is never readable, regardless of session root/allowlist.
+    // .env files are never readable, writable, or deletable, regardless of
+    // session root/allowlist.
     if (event.toolName === "bash" && typeof event.input.command === "string") {
       if (bashExposesEnvContent(event.input.command)) {
         return {
@@ -343,7 +399,17 @@ export default function ompGuard(pi: ExtensionAPI): void {
             "Blocked: command reads a .env file. .env contents may never be read.",
         };
       }
-    } else if (ENV_CONTENT_TOOLS[event.toolName]) {
+      if (bashModifiesEnvFile(event.input.command)) {
+        return {
+          block: true,
+          reason:
+            "Blocked: command writes to, deletes, or renames a .env file. .env files may never be modified.",
+        };
+      }
+    } else if (
+      ENV_CONTENT_TOOLS[event.toolName] ||
+      ENV_WRITE_TOOLS[event.toolName]
+    ) {
       const targets = extractCandidatePaths(
         event.toolName,
         event.input as Record<string, unknown>,
@@ -351,7 +417,9 @@ export default function ompGuard(pi: ExtensionAPI): void {
       if (targets.some((t) => isBlockedEnvFile(t))) {
         return {
           block: true,
-          reason: "Blocked: .env files may never be read.",
+          reason: ENV_CONTENT_TOOLS[event.toolName]
+            ? "Blocked: .env files may never be read."
+            : "Blocked: .env files may never be written, edited, or deleted.",
         };
       }
     }
@@ -374,10 +442,21 @@ export default function ompGuard(pi: ExtensionAPI): void {
     const list = unique.join("\n  ");
 
     if (ctx.hasUI) {
-      const allow = await ctx.ui.confirm(
-        "Path outside session root",
-        `${event.toolName} wants to access:\n  ${list}\n\nSession root: ${state.root}\n\nAllow?`,
-      );
+      // Tell status extensions (bmux, tmux sidebar, herdr, agent-status) that
+      // we're waiting on the user: ctx.ui.confirm emits no omp event of its own.
+      pi.events.emit("agent:blocked", {
+        active: true,
+        label: `${event.toolName}: approve path access`,
+      });
+      let allow: boolean;
+      try {
+        allow = await ctx.ui.confirm(
+          "Path outside session root",
+          `${event.toolName} wants to access:\n  ${list}\n\nSession root: ${state.root}\n\nAllow?`,
+        );
+      } finally {
+        pi.events.emit("agent:blocked", { active: false });
+      }
       if (allow) {
         for (const p of unique) {
           try {

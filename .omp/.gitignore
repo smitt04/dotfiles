@@ -18,3 +18,16 @@ stats.db*
 gpu_cache.json
 install-id
 marketplaces.json
+puppeteer
+webcache
+ssh-control
+*.db
+*.db-*
+cache
+agent/custom-session-files/
+debug/
+update/
+agent/mcp.json
+*.lock
+agent/extensions/tmux-agent-sidebar.ts
+plugins/installed_plugins.json

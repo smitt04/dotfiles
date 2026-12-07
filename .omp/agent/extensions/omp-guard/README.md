@@ -2,16 +2,17 @@
 
 Pi extension that fences filesystem-touching tool calls to the current
 session's working directory (plus a small fixed allowlist), and hard-blocks
-any read of `.env`-style secret files regardless of location.
+any read, write, or delete of `.env`-style secret files regardless of
+location.
 
 ## Why
 
 Tools like `read`, `write`, `edit`, `glob`, `grep`, `ast_grep`, `ast_edit`,
 and `bash` can reference arbitrary paths. Without a guard, an agent could
 wander outside the project it was launched in (e.g. `cat ~/.ssh/id_rsa`,
-`bash cd /etc && cat passwd`) or read a `.env` file containing secrets.
-`omp-guard` intercepts these calls before execution and either allows,
-prompts for approval, or blocks them.
+`bash cd /etc && cat passwd`), or read, overwrite, or delete a `.env` file
+containing secrets. `omp-guard` intercepts these calls before execution and
+either allows, prompts for approval, or blocks them.
 
 ## What it does
 
@@ -53,31 +54,48 @@ untouched. Otherwise:
 - **Without a UI**: blocks unconditionally, with a reason telling the agent
   to ask the user or relaunch with that directory as the session root.
 
+While the prompt is open, the guard emits `agent:blocked` on the shared
+`pi.events` bus (`{ active: true, label }`, then `{ active: false }` in a
+`finally`). omp itself emits no event for `ctx.ui.confirm`, so this is how
+the bmux, tmux-agent-sidebar, herdr and agent-status extensions learn the
+pane is waiting on you.
+
 Tools/paths not covered by `PATH_TOOLS` (custom/MCP tools, `browser`, `task`,
 etc.) pass through unguarded.
 
-### 2. `.env` content blocking
+### 2. `.env` content, write, and delete blocking
 
 Regardless of path confinement, `.env` and `.env.<suffix>` files are treated
-as always-secret and never readable — even inside the session root — except
-for common non-secret template suffixes: `example`, `sample`, `template`,
-`dist`, `vault`.
+as always-secret and can never be read, written, edited, or deleted — even
+inside the session root — except for common non-secret template suffixes:
+`example`, `sample`, `template`, `dist`, `vault`.
 
-- For `read`, `grep`, and `ast_grep` (`ENV_CONTENT_TOOLS`), any extracted
-  candidate path matching a blocked `.env` name blocks the call outright
-  before it runs.
-- For `bash`, `bashExposesEnvContent` splits the command on `&&`, `||`,
-  `|`, `;`, newlines, and subshell markers, and flags a segment only when it
-  both names a blocked `.env` file (via `ENV_TOKEN_RE`, which also catches
-  the filename embedded in quoted interpreter one-liners like
-  `node -e "require('.env')"`) **and** starts with a content-revealing verb
-  (`BASH_CONTENT_VERBS`: `cat`, `less`, `head`, `sed`, `awk`, `python`,
-  `node`, `grep`, `eval`, shell invocations, etc.) rather than a metadata-only
-  op like `ls`/`stat`/`test` or a write-only op like `cp`/`touch`.
-- As a backstop, `tool_result` post-filters successful `grep`/`ast_grep`
-  output: `redactEnvSections` blanks out any hashline section (bracketed
-  header, or a `#`-depth fold) whose file name is a blocked `.env` file, in
-  case a directory/glob scope incidentally matched inside one.
+**Reads** — For `read`, `grep`, and `ast_grep` (`ENV_CONTENT_TOOLS`), any
+extracted candidate path matching a blocked `.env` name blocks the call
+outright before it runs. For `bash`, `bashExposesEnvContent` splits the
+command on `&&`, `||`, `|`, `;`, newlines, and subshell markers, and flags a
+segment only when it both names a blocked `.env` file (via `ENV_TOKEN_RE`,
+which also catches the filename embedded in quoted interpreter one-liners
+like `node -e "require('.env')"`) **and** starts with a content-revealing
+verb (`BASH_CONTENT_VERBS`: `cat`, `less`, `head`, `sed`, `awk`, `python`,
+`node`, `grep`, `eval`, shell invocations, etc.) rather than a metadata-only
+op like `ls`/`stat`/`test`.
+
+**Writes and deletes** — For `write`, `edit`, and `ast_edit`
+(`ENV_WRITE_TOOLS`), any extracted candidate path matching a blocked `.env`
+name blocks the call outright: `write` would truncate/replace the file,
+`edit` can rewrite, delete (`REM`), or rename (`MV`) it, and `ast_edit`
+rewrites whatever it's pointed at. For `bash`, `bashModifiesEnvFile` uses
+the same segment-splitting as the read check and flags a segment that both
+names a blocked `.env` file and either redirects output into one (`>`,
+`>>`, `2>`, etc.) or starts with a destructive verb (`BASH_WRITE_VERBS`:
+`rm`, `unlink`, `shred`, `truncate`, `mv`, `cp`, `install`, `ln`) — e.g.
+`rm .env`, `mv .env /tmp/x`, `cp secrets .env`, `echo x > .env`.
+
+As a backstop, `tool_result` post-filters successful `grep`/`ast_grep`
+output: `redactEnvSections` blanks out any hashline section (bracketed
+header, or a `#`-depth fold) whose file name is a blocked `.env` file, in
+case a directory/glob scope incidentally matched inside one.
 
 This is a best-effort textual scan, not a shell parser — heavily obfuscated
 commands or indirect subshell tricks can still evade it, same caveat as the

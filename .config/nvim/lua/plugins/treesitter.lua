@@ -23,7 +23,6 @@ local ensureInstalled = {
   "scss",
   "sql",
   "ssh_config",
-  "tmux",
   "typescript",
   "vim",
   "vimdoc",

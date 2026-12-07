@@ -17,8 +17,8 @@ export PATH="$PATH:$HOME/.pulumi/bin"
 export PATH="${PATH}:${HOME}/.krew/bin"
 
 # Flutter / Android
-export PATH="${PATH}:/usr/local/flutter/bin"
-export PATH="${PATH}:/usr/local/android_sdk/cmdline-tools/latest/bin"
+export PATH="${PATH}:${FLUTTER_ROOT:-/usr/local/flutter}/bin"
+export PATH="${PATH}:${ANDROID_SDK_ROOT:-/usr/local/android_sdk}/cmdline-tools/latest/bin"
 
 # PlatformIO
 export PATH="${PATH}:$HOME/.platformio/penv/bin"
@@ -27,12 +27,14 @@ export PATH="${PATH}:$HOME/.platformio/penv/bin"
 export PATH="${PATH}:$HOME/google-cloud-sdk/bin"
 
 # Homebrew
-export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
-export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
-export PATH="/opt/homebrew/opt/curl/bin:$PATH"
+if [[ -d /opt/homebrew/opt ]]; then
+  export PATH="/opt/homebrew/opt/gnu-tar/libexec/gnubin:/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/opt/curl/bin:/opt/homebrew/opt/libpq/bin:/opt/homebrew/opt/ruby/bin:$PATH"
+fi
 
 # MacPorts
-export PATH="/opt/local/bin:/opt/local/sbin:$PATH"
+if [[ -d /opt/local/bin ]]; then
+  export PATH="/opt/local/bin:/opt/local/sbin:$PATH"
+fi
 
 # pipx / local bin
 export PATH="$PATH:$HOME/.local/bin"
@@ -60,3 +62,8 @@ export GOOSE_RECIPE_PATH="$HOME/.goose/recipes"
 
 # Node.js — trust mkcert certificates
 export NODE_EXTRA_CA_CERTS="$HOME/Library/Application Support/mkcert/rootCA.pem"
+
+# The following lines were added by Docker Desktop to add commands to your PATH.
+export PATH="$PATH:$HOME/.docker/bin"
+# End of Docker Desktop section.
+

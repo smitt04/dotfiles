@@ -16,13 +16,39 @@ fi
 selected_name=$(basename "$selected" | tr . _)
 tmux_running=$(pgrep tmux)
 
+# Create the session detached and build its layout:
+#   nvim (top left), 10-row terminal below it, omp on the right (40%).
+# $size pins the window to the client's size up front: a detached session
+# defaults to 80x24, and tmux then scales the sidebar proportionally when
+# the window grows to the client.
+create_session() {
+  local main
+  tmux new-session -ds "$selected_name" "${size[@]}" -c "$selected" 'nvim; exec $SHELL'
+  # `new-session -P` printed nothing when it also started the server, so ask
+  # for the session's active pane (the one running nvim) instead.
+  main=$(tmux display-message -p -t "=$selected_name:" '#{pane_id}')
+  tmux split-window -h -l 40% -t "$main" -c "$selected" 'omp; exec $SHELL'
+  tmux split-window -v -l 10 -t "$main" -c "$selected"
+  tmux select-pane -t "$main"
+}
+
+size=()
 if [[ -z $TMUX ]] && [[ -z $tmux_running ]]; then
-  tmux new-session -s "$selected_name" -c "$selected" 'nvim; exec $SHELL'
-  exit 0
+  # No server yet: size from this terminal, then attach.
+  width=$(tput cols 2>/dev/null)
+  height=$(tput lines 2>/dev/null)
+  [[ -n $width && -n $height ]] && size=(-x "$width" -y "$height")
+  create_session
+  exec tmux attach -t "$selected_name"
 fi
 
 if ! tmux has-session -t="$selected_name" 2>/dev/null; then
-  tmux new-session -ds "$selected_name" -c "$selected" 'nvim; exec $SHELL'
+  if [[ -n $TMUX ]]; then
+    width=$(tmux display -p '#{client_width}')
+    height=$(tmux display -p '#{client_height}')
+    [[ -n $width && -n $height ]] && size=(-x "$width" -y "$height")
+  fi
+  create_session
 fi
 
 tmux switch-client -t "$selected_name"

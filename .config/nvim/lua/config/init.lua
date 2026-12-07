@@ -13,6 +13,7 @@ require("config.options")
 require("config.keymaps")
 require("config.autocmd")
 require("config.diagnostics")
+require("config.lsp")
 
 -- Load project after config (needs to happen after other config)
 project_config = vim.fn.getcwd() .. "/.nvim/after.lua"

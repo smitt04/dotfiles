@@ -81,4 +81,20 @@ return {
     end,
   },
   { "mkindberg/ghostty-ls", config = true },
+  {
+    dir = "~/projects/smitt04/esphome-lsp",
+    name = "esphome",
+    config = function()
+      require("esphome").setup({
+        -- cmd = { vim.fn.expand("~/go/bin/esphome-lsp"), "--stdio" },
+        settings = {
+          homeassistant = {
+            url = vim.env.HA_URL,
+          },
+          pushOnSave = false,
+        },
+        root_markers = { "esphome" },
+      })
+    end,
+  },
 }
