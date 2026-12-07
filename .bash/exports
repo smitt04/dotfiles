@@ -7,8 +7,11 @@ export XDG_CONFIG_HOME="$HOME/.config"
 
 # Go
 export GOEXPERIMENT=jsonv2
-GOPATH="$(go env GOPATH)"
-export PATH="$GOPATH/bin:$PATH"
+if command -v go >/dev/null 2>&1; then
+  GOPATH="$(go env GOPATH)"
+  export GOPATH
+  export PATH="$GOPATH/bin:$PATH"
+fi
 
 # Pulumi
 export PATH="$PATH:$HOME/.pulumi/bin"

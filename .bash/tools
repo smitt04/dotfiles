@@ -3,14 +3,20 @@
 # Note: SDKMAN must be initialized last — keep it at the bottom of this file.
 
 # Homebrew
-eval "$(/opt/homebrew/bin/brew shellenv)"
+if [[ -x /opt/homebrew/bin/brew ]]; then
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+fi
 
 # Starship prompt
-eval "$(starship init bash)"
+if command -v starship >/dev/null 2>&1; then
+  eval "$(starship init bash)"
+fi
 
 # Rust / Cargo
-# shellcheck source=/dev/null
-. "$HOME/.cargo/env"
+if [[ -f "$HOME/.cargo/env" ]]; then
+  # shellcheck source=/dev/null
+  . "$HOME/.cargo/env"
+fi
 
 # fzf
 # shellcheck source=/dev/null
@@ -23,18 +29,26 @@ if [ -f /opt/local/share/bash-completion/completions/git ]; then
 fi
 
 # Bash completions (Homebrew)
-# shellcheck source=/dev/null
-[[ -r "$(brew --prefix)/etc/profile.d/bash_completion.sh" ]] && . "$(brew --prefix)/etc/profile.d/bash_completion.sh"
+if command -v brew >/dev/null 2>&1; then
+  _brew_prefix="$(brew --prefix)"
+  # shellcheck source=/dev/null
+  [[ -r "$_brew_prefix/etc/profile.d/bash_completion.sh" ]] && . "$_brew_prefix/etc/profile.d/bash_completion.sh"
+  unset _brew_prefix
+fi
 
 # task (go-task) completions
-eval "$(task --completion bash)"
+if command -v task >/dev/null 2>&1; then
+  eval "$(task --completion bash)"
+fi
 
 # wt (Warp Terminal)
 if command -v wt >/dev/null 2>&1; then eval "$(command wt config shell init bash)"; fi
 
 # Docker Desktop
-# shellcheck source=/dev/null
-source "$HOME/.docker/init-bash.sh" || true
+if [[ -f "$HOME/.docker/init-bash.sh" ]]; then
+  # shellcheck source=/dev/null
+  source "$HOME/.docker/init-bash.sh"
+fi
 
 # OrbStack
 # shellcheck source=/dev/null

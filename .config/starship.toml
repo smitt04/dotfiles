@@ -1,0 +1,22 @@
+command_timeout = 1000
+
+[gcloud]
+disabled = true
+
+[kubernetes]
+disabled = true
+
+[custom.k8s]
+when = """ [[ "$PWD" == *projects/stl* || "$PWD" == *projects/ping-insights* ]] """
+command = "printf '☸ %s:%s' \"$(kubectl config current-context 2>/dev/null)\" \"$(kubectl config view --minify -o jsonpath='{..namespace}' 2>/dev/null)\""
+format = "on [$output]($style) "
+style = "cyan"
+
+[aws]
+disabled = true
+
+[custom.aws]
+when = """ [[ "$PWD" == *projects/stl* ]] """
+command = "echo \"☁️  $AWS_PROFILE ($AWS_REGION)\""
+format = "on [$output]($style) "
+style = "yellow"
