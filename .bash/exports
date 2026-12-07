@@ -1,5 +1,11 @@
 # shellcheck shell=bash
+
 # Safe environment variables and PATH entries
+# GPG signing
+if [[ -t 0 ]]; then
+  GPG_TTY="$(tty)"
+  export GPG_TTY
+fi
 
 export EDITOR="nvim"
 export BASH_SILENCE_DEPRECATION_WARNING=1
